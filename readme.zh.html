@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code-server Helm Chart · 简体中文</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0 auto; max-width: 1040px; padding: 24px;
+       font: 16px/1.65 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: light-dark(#075bb5, #8dc6ff); }
+nav { display: flex; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid #8886;
+      padding-bottom: 16px; margin-bottom: 24px; }
+h1, h2, h3 { line-height: 1.25; margin-top: 1.6em; }
+pre { overflow-x: auto; padding: 16px; background: #8882; border-radius: 6px; }
+code { font-family: ui-monospace, monospace; font-size: .9em; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { border: 1px solid #8886; padding: 8px 12px; text-align: left; }
+@media (max-width: 600px) { body { padding: 16px; } }
+</style>
+</head>
+<body>
+<nav aria-label="Documentation">
+<a href="index.html" lang="en">English</a>
+<a href="readme.zh.html" lang="zh-CN">简体中文</a>
+<a href="index.yaml">Helm index</a>
+<a href="README.zh.md">Markdown</a>
+</nav>
+<main><h1 id="code-server-helm-chart">code-server Helm Chart</h1>
+<p>在 Kubernetes 中部署 code-server，通过浏览器使用开发环境。本文基于当前 <a href="values.yaml">values.yaml</a> 和 Chart 模板编写。</p>
+<h2 id="_1">版本与默认配置</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>当前值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chart 版本</td>
+<td><code>3.57.0</code></td>
+</tr>
+<tr>
+<td>Chart appVersion</td>
+<td><code>4.143.1</code></td>
+</tr>
+<tr>
+<td>实际运行镜像</td>
+<td><code>codercom/code-server:4.144.0</code></td>
+</tr>
+<tr>
+<td>副本数</td>
+<td><code>1</code></td>
+</tr>
+<tr>
+<td>Service</td>
+<td><code>ClusterIP</code>，端口 <code>8080</code></td>
+</tr>
+<tr>
+<td>Ingress</td>
+<td>已启用，IngressClass 为 <code>nginx</code></td>
+</tr>
+<tr>
+<td>默认访问地址</td>
+<td><code>http://code.localhost/</code></td>
+</tr>
+<tr>
+<td>数据目录</td>
+<td><code>/home/coder</code></td>
+</tr>
+<tr>
+<td>持久卷</td>
+<td><code>10Gi</code>，<code>ReadWriteOnce</code></td>
+</tr>
+<tr>
+<td>运行用户 / 文件系统组</td>
+<td><code>1000</code> / <code>1000</code></td>
+</tr>
+</tbody>
+</table>
+<p>实际镜像由 <code>image.repository</code> 和 <code>image.tag</code> 决定，不会自动使用 Chart 的 <code>appVersion</code>。</p>
+<h2 id="_2">安装</h2>
+<p>需要可用的 Kubernetes 集群、Helm 3 和 kubectl。默认配置还需要可用的默认 StorageClass 和匹配的 Ingress Controller。</p>
+<p>在仓库根目录执行：</p>
+<pre><code class="language-bash">helm repo add code-server https://cn-helm.github.io/code-server
+helm repo update
+helm upgrade --install code code-server/code-server \
+  --namespace tools \
+  --create-namespace
+</code></pre>
+<p>建议将自定义配置保存在单独的覆盖文件中，例如 <code>custom-values.yaml</code>：</p>
+<pre><code class="language-yaml">ingress:
+  annotations:
+    nginx.org/mergeable-ingress-type: null
+    nginx.org/path-regex: null
+  hosts:
+    - host: code.example.com
+      paths:
+        - /
+  tls:
+    - secretName: code-server-tls
+      hosts:
+        - code.example.com
+
+persistence:
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: &quot;2&quot;
+    memory: 4Gi
+</code></pre>
+<pre><code class="language-bash">helm upgrade --install code-server . \
+  --namespace code-server \
+  --create-namespace \
+  -f custom-values.yaml
+</code></pre>
+<p>将域名解析到 Ingress Controller 的入口地址，并提前在同一命名空间创建 TLS Secret。上述示例用 <code>null</code> 移除了默认的两项 NGINX 专用注解；其他注解和 <code>ingressClassName</code> 请按实际控制器调整。</p>
+<p>默认注解 <code>nginx.org/mergeable-ingress-type: master</code> 属于 F5 NGINX Ingress Controller 的 Mergeable Ingress 配置；本 Chart 只创建一个 Ingress，不创建对应的 minion。普通单 Ingress 部署应移除该注解。社区 ingress-nginx 不使用这些 <code>nginx.org/*</code> 注解。</p>
+<h3 id="rancher-git-repository">Rancher Git Repository</h3>
+<p>将 Chart 所在分支推送到你可访问的远程仓库后，在支持 Git 类型 Chart 仓库的 Rancher 版本中添加：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仓库类型</td>
+<td>Git Repository</td>
+</tr>
+<tr>
+<td>Git URL</td>
+<td>实际托管此 Chart 的仓库地址</td>
+</tr>
+<tr>
+<td>Git 分支</td>
+<td><code>helm-chart</code>，或实际包含根目录 Chart 的分支</td>
+</tr>
+<tr>
+<td>Chart 路径</td>
+<td>若界面提供该字段，填写 <code>.</code></td>
+</tr>
+</tbody>
+</table>
+<p>私有仓库需要配置访问凭据。刷新仓库后选择 <code>code-server</code>，设置命名空间并覆盖所需 values。Git Chart 仓库与需要 <code>index.yaml</code> 的 HTTP Helm 仓库不同；具体入口取决于 Rancher 版本。</p>
+<h2 id="_3">访问与认证</h2>
+<p>默认访问 <code>http://code.localhost/</code>，需要让该域名指向 Ingress 入口。远程访问应使用实际域名并启用 HTTPS。</p>
+<p>未配置 <code>existingSecret</code> 时，Chart 在首次安装时创建包含 24 位随机密码的 Secret。使用上面的 release 名称、命名空间且未覆盖资源名称时，可执行：</p>
+<pre><code class="language-bash">kubectl get secret code-server -n code-server \
+  -o jsonpath='{.data.password}' | base64 --decode
+</code></pre>
+<p>也可预先在同一命名空间创建包含 <code>password</code> 键的 Secret，并设置：</p>
+<pre><code class="language-yaml">existingSecret: code-server-auth
+</code></pre>
+<p>使用已有 Secret 时，请从该 Secret 获取密码。模板也支持通过 <code>password</code> 指定首次安装的密码，但不建议将明文密码提交到 Git；自动生成的 Secret 使用 <code>pre-install</code> hook，修改此值不会在普通升级时自动更新密码。</p>
+<p>没有 Ingress Controller 时，安装时设置 <code>--set ingress.enabled=false</code>，然后通过端口转发访问：</p>
+<pre><code class="language-bash">kubectl port-forward -n code-server service/code-server 8080:8080
+</code></pre>
+<p>浏览器打开 <code>http://127.0.0.1:8080/</code>。若修改 release 名称或 <code>fullnameOverride</code>，请同步调整命令中的资源名称。</p>
+<h2 id="_4">配置参数</h2>
+<p>以下默认值以当前配置为准；“未设置”表示该字段仅在注释示例或模板中提供。</p>
+<h3 id="_5">工作负载与镜像</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>replicaCount</code></td>
+<td><code>1</code></td>
+<td>Deployment 副本数；更新策略为 <code>Recreate</code>。</td>
+</tr>
+<tr>
+<td><code>image.repository</code></td>
+<td><code>codercom/code-server</code></td>
+<td>镜像仓库。</td>
+</tr>
+<tr>
+<td><code>image.tag</code></td>
+<td><code>4.144.0</code></td>
+<td>镜像标签。</td>
+</tr>
+<tr>
+<td><code>image.pullPolicy</code></td>
+<td><code>IfNotPresent</code></td>
+<td>镜像拉取策略。</td>
+</tr>
+<tr>
+<td><code>imagePullSecrets</code></td>
+<td><code>[]</code></td>
+<td>镜像拉取 Secret 列表，元素包含 <code>name</code>。</td>
+</tr>
+<tr>
+<td><code>nameOverride</code></td>
+<td><code>""</code></td>
+<td>覆盖 Chart 名称部分。</td>
+</tr>
+<tr>
+<td><code>fullnameOverride</code></td>
+<td><code>""</code></td>
+<td>覆盖生成的完整资源名称。</td>
+</tr>
+<tr>
+<td><code>hostnameOverride</code></td>
+<td><code>""</code></td>
+<td>覆盖 Pod 主机名。</td>
+</tr>
+<tr>
+<td><code>existingSecret</code></td>
+<td>未设置</td>
+<td>登录密码 Secret 名称，必须包含 <code>password</code> 键。</td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>未设置</td>
+<td>首次安装时使用的密码；未设置则随机生成。</td>
+</tr>
+<tr>
+<td><code>serviceAccount.create</code></td>
+<td><code>true</code></td>
+<td>是否创建 ServiceAccount。</td>
+</tr>
+<tr>
+<td><code>serviceAccount.name</code></td>
+<td><code>""</code></td>
+<td>指定 ServiceAccount；不创建且未指定时使用 <code>default</code>。</td>
+</tr>
+<tr>
+<td><code>serviceAccount.annotations</code></td>
+<td><code>{}</code></td>
+<td>当前模板未使用此参数。</td>
+</tr>
+<tr>
+<td><code>annotations</code></td>
+<td><code>{}</code></td>
+<td>Deployment 注解。</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td><code>{}</code></td>
+<td>当前模板未使用此参数。</td>
+</tr>
+<tr>
+<td><code>podAnnotations</code></td>
+<td><code>{}</code></td>
+<td>Pod 注解。</td>
+</tr>
+<tr>
+<td><code>podSecurityContext</code></td>
+<td><code>{}</code></td>
+<td>当前模板未使用此参数；请使用下面的 <code>securityContext</code> 配置。</td>
+</tr>
+<tr>
+<td><code>priorityClassName</code></td>
+<td><code>""</code></td>
+<td>Pod 优先级类名称。</td>
+</tr>
+<tr>
+<td><code>securityContext.enabled</code></td>
+<td><code>true</code></td>
+<td>是否设置 Pod 的 fsGroup 和主容器的 runAsUser。</td>
+</tr>
+<tr>
+<td><code>securityContext.fsGroup</code></td>
+<td><code>1000</code></td>
+<td>Pod 文件系统组。</td>
+</tr>
+<tr>
+<td><code>securityContext.runAsUser</code></td>
+<td><code>1000</code></td>
+<td>主容器运行用户。</td>
+</tr>
+<tr>
+<td><code>volumePermissions.enabled</code></td>
+<td><code>true</code></td>
+<td>持久化开启时，通过初始化容器修正数据目录所有权。</td>
+</tr>
+<tr>
+<td><code>volumePermissions.securityContext.runAsUser</code></td>
+<td><code>0</code></td>
+<td>权限初始化容器运行用户；默认需要允许 root 初始化容器。</td>
+</tr>
+<tr>
+<td><code>resources</code></td>
+<td><code>{}</code></td>
+<td>主容器资源 requests / limits，默认不设置。</td>
+</tr>
+<tr>
+<td><code>livenessProbe.enabled</code></td>
+<td><code>true</code></td>
+<td>启用 <code>/healthz</code> 存活探针。</td>
+</tr>
+<tr>
+<td><code>readinessProbe.enabled</code></td>
+<td><code>true</code></td>
+<td>启用 <code>/healthz</code> 就绪探针。</td>
+</tr>
+<tr>
+<td><code>nodeSelector</code></td>
+<td><code>{}</code></td>
+<td>节点选择标签。</td>
+</tr>
+<tr>
+<td><code>tolerations</code></td>
+<td><code>[]</code></td>
+<td>Pod 容忍配置。</td>
+</tr>
+<tr>
+<td><code>affinity</code></td>
+<td><code>{}</code></td>
+<td>默认不设置；非空时模板要求 YAML 字符串，通过 <code>tpl</code> 渲染。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_6">网络</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>service.type</code></td>
+<td><code>ClusterIP</code></td>
+<td>Service 类型。</td>
+</tr>
+<tr>
+<td><code>service.port</code></td>
+<td><code>8080</code></td>
+<td>Service 对外端口；主容器 HTTP 端口固定为 <code>8080</code>。</td>
+</tr>
+<tr>
+<td><code>service.loadBalancerClass</code></td>
+<td><code>null</code></td>
+<td>使用 LoadBalancer 类型时可指定实现类。</td>
+</tr>
+<tr>
+<td><code>service.annotations</code></td>
+<td><code>{}</code></td>
+<td>Service 注解。</td>
+</tr>
+<tr>
+<td><code>ingress.enabled</code></td>
+<td><code>true</code></td>
+<td>是否创建 Ingress。</td>
+</tr>
+<tr>
+<td><code>ingress.annotations</code></td>
+<td>见下文</td>
+<td>默认包含两项 NGINX 专用注解。</td>
+</tr>
+<tr>
+<td><code>ingress.ingressClassName</code></td>
+<td><code>nginx</code></td>
+<td>IngressClass 名称。</td>
+</tr>
+<tr>
+<td><code>ingress.hosts</code></td>
+<td><code>[{host: code.localhost, paths: [/]}]</code></td>
+<td>域名和路径；Kubernetes 1.19 及以上使用 <code>Prefix</code> 路径类型。</td>
+</tr>
+<tr>
+<td><code>ingress.tls</code></td>
+<td>未设置</td>
+<td>TLS 配置列表，每项包含 <code>secretName</code> 和 <code>hosts</code>。</td>
+</tr>
+<tr>
+<td><code>extraPorts</code></td>
+<td><code>[]</code></td>
+<td>同时向主容器和 Service 添加端口，每项包含 <code>name</code>、<code>port</code>、<code>protocol</code>；应用仍需自行监听。</td>
+</tr>
+</tbody>
+</table>
+<p>默认 <code>ingress.annotations</code> 为：</p>
+<pre><code class="language-yaml">nginx.org/mergeable-ingress-type: master
+nginx.org/path-regex: case_sensitive
+</code></pre>
+<h3 id="_7">存储</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>persistence.enabled</code></td>
+<td><code>true</code></td>
+<td>持久化 <code>/home/coder</code>；关闭后使用 <code>emptyDir</code>，Pod 删除时数据丢失。</td>
+</tr>
+<tr>
+<td><code>persistence.storageClass</code></td>
+<td>未设置</td>
+<td>使用集群默认 StorageClass；设为 <code>"-"</code> 时显式禁用动态供给。</td>
+</tr>
+<tr>
+<td><code>persistence.accessMode</code></td>
+<td><code>ReadWriteOnce</code></td>
+<td>新建 PVC 的访问模式。</td>
+</tr>
+<tr>
+<td><code>persistence.size</code></td>
+<td><code>10Gi</code></td>
+<td>新建 PVC 的存储请求；扩容能力取决于 StorageClass。</td>
+</tr>
+<tr>
+<td><code>persistence.annotations</code></td>
+<td><code>{}</code></td>
+<td>新建 PVC 的注解。</td>
+</tr>
+<tr>
+<td><code>persistence.existingClaim</code></td>
+<td>未设置</td>
+<td>使用同命名空间已有 PVC，不创建新 PVC。</td>
+</tr>
+<tr>
+<td><code>persistence.hostPath</code></td>
+<td>未设置</td>
+<td>使用节点上已存在的目录，优先于 existingClaim；应配合节点调度约束。</td>
+</tr>
+</tbody>
+</table>
+<p>默认单副本配合 <code>ReadWriteOnce</code>。增加副本前，需要评估存储的挂载限制和多个开发实例共享数据的安全性。</p>
+<h3 id="_8">扩展配置</h3>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>默认值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>extraArgs</code></td>
+<td><code>[]</code></td>
+<td>主容器额外启动参数；参数名和值必须分别作为列表元素。</td>
+</tr>
+<tr>
+<td><code>extraVars</code></td>
+<td><code>[]</code></td>
+<td>主容器额外环境变量，支持 Kubernetes EnvVar 格式。</td>
+</tr>
+<tr>
+<td><code>lifecycle.enabled</code></td>
+<td><code>false</code></td>
+<td>是否启用主容器生命周期钩子。</td>
+</tr>
+<tr>
+<td><code>lifecycle.postStart</code> / <code>lifecycle.preStop</code></td>
+<td>未设置</td>
+<td>Kubernetes 生命周期处理器。</td>
+</tr>
+<tr>
+<td><code>extraContainers</code></td>
+<td>空字符串</td>
+<td>额外容器的 YAML 列表字符串，支持 Helm 模板表达式。</td>
+</tr>
+<tr>
+<td><code>extraInitContainers</code></td>
+<td>空字符串</td>
+<td>额外初始化容器的 YAML 列表字符串，支持 Helm 模板表达式。</td>
+</tr>
+<tr>
+<td><code>extraSecretMounts</code></td>
+<td><code>[]</code></td>
+<td>Secret 挂载列表，使用 <code>name</code>、<code>mountPath</code>、<code>secretName</code>、<code>readOnly</code>，可选 <code>subPath</code>、<code>defaultMode</code>。</td>
+</tr>
+<tr>
+<td><code>extraVolumeMounts</code></td>
+<td><code>[]</code></td>
+<td>附加卷挂载，使用 <code>name</code>、<code>mountPath</code>、<code>readOnly</code>；卷来源依次选择 <code>existingClaim</code>、<code>hostPath</code> 或 <code>emptyDir</code>，可选 <code>subPath</code>。</td>
+</tr>
+<tr>
+<td><code>extraConfigmapMounts</code></td>
+<td><code>[]</code></td>
+<td>ConfigMap 挂载列表，使用 <code>name</code>、<code>mountPath</code>、<code>configMap</code>、<code>readOnly</code>，可选 <code>subPath</code>、<code>defaultMode</code>。</td>
+</tr>
+</tbody>
+</table>
+<p>例如添加启动参数和环境变量：</p>
+<pre><code class="language-yaml">extraArgs:
+  - --disable-telemetry
+extraVars:
+  - name: TZ
+    value: Asia/Shanghai
+</code></pre>
+<p><code>extraContainers</code> 和 <code>extraInitContainers</code> 应使用 <code>|</code> 块字符串，而不是直接填写 YAML 数组。Docker-in-Docker 通常需要特权容器，并存在额外安全风险；若使用 values 中的示例，还需设置对应的 <code>DOCKER_HOST</code>。</p>
+<h2 id="_9">检查与卸载</h2>
+<pre><code class="language-bash">helm lint .
+helm template code-server . --namespace code-server
+helm test code-server --namespace code-server
+helm uninstall code-server --namespace code-server
+</code></pre>
+<p>使用覆盖文件时，为 <code>helm lint</code> 和 <code>helm template</code> 同样添加 <code>-f custom-values.yaml</code>。<code>helm test</code> 需要已部署的 release。</p>
+<p>卸载可能删除 Chart 创建的 PVC，底层数据是否保留取决于 PV 回收策略；已有 PVC 和安装 hook 创建的 Secret 不会作为普通 release 资源自动清理。卸载前请备份数据，按实际情况检查遗留资源。</p></main>
+</body>
+</html>

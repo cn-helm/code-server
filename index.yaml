@@ -1,0 +1,14 @@
+apiVersion: v1
+entries:
+  code-server:
+  - apiVersion: v2
+    appVersion: 4.143.1
+    created: "2026-12-25T02:50:19.349705651Z"
+    description: A Helm chart for coder/code-server
+    digest: e26b21d7cd7e016eb80e492a753136bae4ee684863f985c757a7f01e3caf3cb3
+    name: code-server
+    type: application
+    urls:
+    - https://cn-helm.github.io/code-server/code-server-3.57.0.tgz
+    version: 3.57.0
+generated: "2026-12-25T02:50:19.348662512Z"

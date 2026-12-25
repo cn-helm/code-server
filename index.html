@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code-server Helm Chart</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0 auto; max-width: 1040px; padding: 24px;
+       font: 16px/1.65 system-ui, sans-serif; overflow-wrap: anywhere; }
+a { color: light-dark(#075bb5, #8dc6ff); }
+nav { display: flex; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid #8886;
+      padding-bottom: 16px; margin-bottom: 24px; }
+h1, h2, h3 { line-height: 1.25; margin-top: 1.6em; }
+pre { overflow-x: auto; padding: 16px; background: #8882; border-radius: 6px; }
+code { font-family: ui-monospace, monospace; font-size: .9em; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { border: 1px solid #8886; padding: 8px 12px; text-align: left; }
+@media (max-width: 600px) { body { padding: 16px; } }
+</style>
+</head>
+<body>
+<nav aria-label="Documentation">
+<a href="index.html" lang="en">English</a>
+<a href="readme.zh.html" lang="zh-CN">简体中文</a>
+<a href="index.yaml">Helm index</a>
+<a href="README.md">Markdown</a>
+</nav>
+<main><h1 id="code-server-helm-chart">code-server Helm Chart</h1>
+<p>Deploy code-server on Kubernetes to access your development environment through a browser. This guide is based on the current <a href="values.yaml">values.yaml</a> and Chart templates.</p>
+<p><a href="readme.zh.html">中文</a>.</p>
+<h2 id="versions-and-defaults">Versions and Defaults</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Current value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chart version</td>
+<td><code>3.57.0</code></td>
+</tr>
+<tr>
+<td>Chart appVersion</td>
+<td><code>4.143.1</code></td>
+</tr>
+<tr>
+<td>Container image</td>
+<td><code>codercom/code-server:4.144.0</code></td>
+</tr>
+<tr>
+<td>Replicas</td>
+<td><code>1</code></td>
+</tr>
+<tr>
+<td>Service</td>
+<td><code>ClusterIP</code>, port <code>8080</code></td>
+</tr>
+<tr>
+<td>Ingress</td>
+<td>Enabled, with IngressClass <code>nginx</code></td>
+</tr>
+<tr>
+<td>Default URL</td>
+<td><code>http://code.localhost/</code></td>
+</tr>
+<tr>
+<td>Data directory</td>
+<td><code>/home/coder</code></td>
+</tr>
+<tr>
+<td>Persistent volume</td>
+<td><code>10Gi</code>, <code>ReadWriteOnce</code></td>
+</tr>
+<tr>
+<td>User ID / filesystem group</td>
+<td><code>1000</code> / <code>1000</code></td>
+</tr>
+</tbody>
+</table>
+<p>The container image is determined by <code>image.repository</code> and <code>image.tag</code>. The Chart's <code>appVersion</code> is not automatically used as the image tag.</p>
+<h2 id="installation">Installation</h2>
+<p>You need a working Kubernetes cluster, Helm 3, and kubectl. The default configuration also requires an available default StorageClass and a matching Ingress Controller.</p>
+<p>Run the following command from the repository root:</p>
+<pre><code class="language-bash">helm upgrade --install code-server . \
+  --namespace code-server \
+  --create-namespace
+</code></pre>
+<p>Keep custom settings in a separate override file, such as <code>custom-values.yaml</code>:</p>
+<pre><code class="language-yaml">ingress:
+  annotations:
+    nginx.org/mergeable-ingress-type: null
+    nginx.org/path-regex: null
+  hosts:
+    - host: code.example.com
+      paths:
+        - /
+  tls:
+    - secretName: code-server-tls
+      hosts:
+        - code.example.com
+
+persistence:
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: &quot;2&quot;
+    memory: 4Gi
+</code></pre>
+<pre><code class="language-bash">helm repo add code-server https://cn-helm.github.io/code-server
+helm repo update
+helm upgrade --install code code-server/code-server \
+  --namespace tools \
+  --create-namespace \
+  -f custom-values.yaml
+</code></pre>
+<p>Point the domain to your Ingress Controller's entry point and create the TLS Secret in the same namespace before deployment. The example uses <code>null</code> to remove the two default NGINX-specific annotations. Adjust other annotations and <code>ingressClassName</code> to match your controller.</p>
+<p>The default <code>nginx.org/mergeable-ingress-type: master</code> annotation belongs to the F5 NGINX Ingress Controller's Mergeable Ingress configuration. This Chart creates only one Ingress and does not create a corresponding minion. Remove this annotation for a standard single-Ingress deployment. The community ingress-nginx controller does not use these <code>nginx.org/*</code> annotations.</p>
+<h3 id="rancher-git-repository">Rancher Git Repository</h3>
+<p>Push the branch containing the Chart to an accessible remote repository. In a Rancher version that supports Git-based Chart repositories, add a repository with these settings:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Setting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Repository type</td>
+<td>Git Repository</td>
+</tr>
+<tr>
+<td>Git URL</td>
+<td>The URL of the repository hosting this Chart</td>
+</tr>
+<tr>
+<td>Git branch</td>
+<td><code>helm-chart</code>, or the branch containing the Chart at its root</td>
+</tr>
+<tr>
+<td>Chart path</td>
+<td>If the interface provides this field, enter <code>.</code></td>
+</tr>
+</tbody>
+</table>
+<p>Configure credentials for private repositories. Refresh the repository, select <code>code-server</code>, choose a namespace, and override values as needed. Git-based Chart repositories differ from HTTP Helm repositories, which require an <code>index.yaml</code> file. The exact interface depends on your Rancher version.</p>
+<h2 id="access-and-authentication">Access and Authentication</h2>
+<p>The default URL is <code>http://code.localhost/</code>. Point this hostname to the Ingress entry point. For remote access, use your own domain and enable HTTPS.</p>
+<p>When <code>existingSecret</code> is not configured, the Chart creates a Secret with a randomly generated 24-character password during the initial installation. With the release name and namespace shown above, and no resource name overrides, retrieve it with:</p>
+<pre><code class="language-bash">kubectl get secret code-server -n code-server \
+  -o jsonpath='{.data.password}' | base64 --decode
+</code></pre>
+<p>Alternatively, create a Secret containing a <code>password</code> key in the same namespace and configure:</p>
+<pre><code class="language-yaml">existingSecret: code-server-auth
+</code></pre>
+<p>When using an existing Secret, retrieve the password from that Secret. The template also accepts <code>password</code> to set the initial installation password, but you should not commit plaintext passwords to Git. The generated Secret uses a <code>pre-install</code> hook, so changing this value during a normal upgrade does not automatically update the password.</p>
+<p>If no Ingress Controller is available, install with <code>--set ingress.enabled=false</code>, then use port forwarding:</p>
+<pre><code class="language-bash">kubectl port-forward -n code-server service/code-server 8080:8080
+</code></pre>
+<p>Open <code>http://127.0.0.1:8080/</code> in your browser. If you change the release name or <code>fullnameOverride</code>, adjust resource names in these commands accordingly.</p>
+<h2 id="configuration-reference">Configuration Reference</h2>
+<p>Defaults below reflect the current configuration. "Not set" means that a field is provided only in a commented example or in the templates.</p>
+<h3 id="workload-and-image">Workload and Image</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>replicaCount</code></td>
+<td><code>1</code></td>
+<td>Deployment replica count. The update strategy is <code>Recreate</code>.</td>
+</tr>
+<tr>
+<td><code>image.repository</code></td>
+<td><code>codercom/code-server</code></td>
+<td>Container image repository.</td>
+</tr>
+<tr>
+<td><code>image.tag</code></td>
+<td><code>4.144.0</code></td>
+<td>Container image tag.</td>
+</tr>
+<tr>
+<td><code>image.pullPolicy</code></td>
+<td><code>IfNotPresent</code></td>
+<td>Image pull policy.</td>
+</tr>
+<tr>
+<td><code>imagePullSecrets</code></td>
+<td><code>[]</code></td>
+<td>Image pull Secret references, each containing a <code>name</code>.</td>
+</tr>
+<tr>
+<td><code>nameOverride</code></td>
+<td><code>""</code></td>
+<td>Overrides the Chart name portion of generated names.</td>
+</tr>
+<tr>
+<td><code>fullnameOverride</code></td>
+<td><code>""</code></td>
+<td>Overrides the generated full resource name.</td>
+</tr>
+<tr>
+<td><code>hostnameOverride</code></td>
+<td><code>""</code></td>
+<td>Overrides the Pod hostname.</td>
+</tr>
+<tr>
+<td><code>existingSecret</code></td>
+<td>Not set</td>
+<td>Login password Secret name. The Secret must contain a <code>password</code> key.</td>
+</tr>
+<tr>
+<td><code>password</code></td>
+<td>Not set</td>
+<td>Initial installation password; randomly generated when omitted.</td>
+</tr>
+<tr>
+<td><code>serviceAccount.create</code></td>
+<td><code>true</code></td>
+<td>Whether to create a ServiceAccount.</td>
+</tr>
+<tr>
+<td><code>serviceAccount.name</code></td>
+<td><code>""</code></td>
+<td>ServiceAccount name. Uses <code>default</code> when creation is disabled and no name is specified.</td>
+</tr>
+<tr>
+<td><code>serviceAccount.annotations</code></td>
+<td><code>{}</code></td>
+<td>Not used by the current templates.</td>
+</tr>
+<tr>
+<td><code>annotations</code></td>
+<td><code>{}</code></td>
+<td>Deployment annotations.</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td><code>{}</code></td>
+<td>Not used by the current templates.</td>
+</tr>
+<tr>
+<td><code>podAnnotations</code></td>
+<td><code>{}</code></td>
+<td>Pod annotations.</td>
+</tr>
+<tr>
+<td><code>podSecurityContext</code></td>
+<td><code>{}</code></td>
+<td>Not used by the current templates. Use the <code>securityContext</code> settings below instead.</td>
+</tr>
+<tr>
+<td><code>priorityClassName</code></td>
+<td><code>""</code></td>
+<td>Pod priority class name.</td>
+</tr>
+<tr>
+<td><code>securityContext.enabled</code></td>
+<td><code>true</code></td>
+<td>Whether to set the Pod's fsGroup and the main container's runAsUser.</td>
+</tr>
+<tr>
+<td><code>securityContext.fsGroup</code></td>
+<td><code>1000</code></td>
+<td>Pod filesystem group.</td>
+</tr>
+<tr>
+<td><code>securityContext.runAsUser</code></td>
+<td><code>1000</code></td>
+<td>Main container user ID.</td>
+</tr>
+<tr>
+<td><code>volumePermissions.enabled</code></td>
+<td><code>true</code></td>
+<td>Fixes data directory ownership using an init container when persistence is enabled.</td>
+</tr>
+<tr>
+<td><code>volumePermissions.securityContext.runAsUser</code></td>
+<td><code>0</code></td>
+<td>Permissions init container user ID. The default requires allowing a root init container.</td>
+</tr>
+<tr>
+<td><code>resources</code></td>
+<td><code>{}</code></td>
+<td>Main container resource requests and limits. Unset by default.</td>
+</tr>
+<tr>
+<td><code>livenessProbe.enabled</code></td>
+<td><code>true</code></td>
+<td>Enables the <code>/healthz</code> liveness probe.</td>
+</tr>
+<tr>
+<td><code>readinessProbe.enabled</code></td>
+<td><code>true</code></td>
+<td>Enables the <code>/healthz</code> readiness probe.</td>
+</tr>
+<tr>
+<td><code>nodeSelector</code></td>
+<td><code>{}</code></td>
+<td>Node selection labels.</td>
+</tr>
+<tr>
+<td><code>tolerations</code></td>
+<td><code>[]</code></td>
+<td>Pod tolerations.</td>
+</tr>
+<tr>
+<td><code>affinity</code></td>
+<td><code>{}</code></td>
+<td>Unset by default. Non-empty values must be a YAML string, rendered using <code>tpl</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="networking">Networking</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>service.type</code></td>
+<td><code>ClusterIP</code></td>
+<td>Service type.</td>
+</tr>
+<tr>
+<td><code>service.port</code></td>
+<td><code>8080</code></td>
+<td>Service port. The main container's HTTP port is fixed at <code>8080</code>.</td>
+</tr>
+<tr>
+<td><code>service.loadBalancerClass</code></td>
+<td><code>null</code></td>
+<td>Optional implementation class for a LoadBalancer Service.</td>
+</tr>
+<tr>
+<td><code>service.annotations</code></td>
+<td><code>{}</code></td>
+<td>Service annotations.</td>
+</tr>
+<tr>
+<td><code>ingress.enabled</code></td>
+<td><code>true</code></td>
+<td>Whether to create an Ingress.</td>
+</tr>
+<tr>
+<td><code>ingress.annotations</code></td>
+<td>See below</td>
+<td>Includes two NGINX-specific annotations by default.</td>
+</tr>
+<tr>
+<td><code>ingress.ingressClassName</code></td>
+<td><code>nginx</code></td>
+<td>IngressClass name.</td>
+</tr>
+<tr>
+<td><code>ingress.hosts</code></td>
+<td><code>[{host: code.localhost, paths: [/]}]</code></td>
+<td>Hosts and paths. Uses the <code>Prefix</code> path type on Kubernetes 1.19 and later.</td>
+</tr>
+<tr>
+<td><code>ingress.tls</code></td>
+<td>Not set</td>
+<td>TLS entries, each containing <code>secretName</code> and <code>hosts</code>.</td>
+</tr>
+<tr>
+<td><code>extraPorts</code></td>
+<td><code>[]</code></td>
+<td>Adds ports to both the main container and Service. Each entry contains <code>name</code>, <code>port</code>, and <code>protocol</code>; the application must listen on the port.</td>
+</tr>
+</tbody>
+</table>
+<p>Default <code>ingress.annotations</code>:</p>
+<pre><code class="language-yaml">nginx.org/mergeable-ingress-type: master
+nginx.org/path-regex: case_sensitive
+</code></pre>
+<h3 id="storage">Storage</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>persistence.enabled</code></td>
+<td><code>true</code></td>
+<td>Persists <code>/home/coder</code>. When disabled, uses <code>emptyDir</code>, whose data is lost when the Pod is deleted.</td>
+</tr>
+<tr>
+<td><code>persistence.storageClass</code></td>
+<td>Not set</td>
+<td>Uses the cluster's default StorageClass. Set to <code>"-"</code> to explicitly disable dynamic provisioning.</td>
+</tr>
+<tr>
+<td><code>persistence.accessMode</code></td>
+<td><code>ReadWriteOnce</code></td>
+<td>Access mode for a newly created PVC.</td>
+</tr>
+<tr>
+<td><code>persistence.size</code></td>
+<td><code>10Gi</code></td>
+<td>Storage request for a newly created PVC. Expansion support depends on the StorageClass.</td>
+</tr>
+<tr>
+<td><code>persistence.annotations</code></td>
+<td><code>{}</code></td>
+<td>Annotations for a newly created PVC.</td>
+</tr>
+<tr>
+<td><code>persistence.existingClaim</code></td>
+<td>Not set</td>
+<td>Uses an existing PVC in the same namespace instead of creating one.</td>
+</tr>
+<tr>
+<td><code>persistence.hostPath</code></td>
+<td>Not set</td>
+<td>Uses an existing directory on the node, taking precedence over existingClaim. Pair with appropriate scheduling constraints.</td>
+</tr>
+</tbody>
+</table>
+<p>The default is a single replica with <code>ReadWriteOnce</code> storage. Before increasing replicas, evaluate volume mount restrictions and the safety of sharing data between development instances.</p>
+<h3 id="extensions">Extensions</h3>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>extraArgs</code></td>
+<td><code>[]</code></td>
+<td>Additional main container arguments. An argument name and its value must be separate list items.</td>
+</tr>
+<tr>
+<td><code>extraVars</code></td>
+<td><code>[]</code></td>
+<td>Additional main container environment variables, using the Kubernetes EnvVar format.</td>
+</tr>
+<tr>
+<td><code>lifecycle.enabled</code></td>
+<td><code>false</code></td>
+<td>Whether to enable main container lifecycle hooks.</td>
+</tr>
+<tr>
+<td><code>lifecycle.postStart</code> / <code>lifecycle.preStop</code></td>
+<td>Not set</td>
+<td>Kubernetes lifecycle handlers.</td>
+</tr>
+<tr>
+<td><code>extraContainers</code></td>
+<td>Empty string</td>
+<td>Additional containers as a YAML list string. Supports Helm template expressions.</td>
+</tr>
+<tr>
+<td><code>extraInitContainers</code></td>
+<td>Empty string</td>
+<td>Additional init containers as a YAML list string. Supports Helm template expressions.</td>
+</tr>
+<tr>
+<td><code>extraSecretMounts</code></td>
+<td><code>[]</code></td>
+<td>Secret mounts using <code>name</code>, <code>mountPath</code>, <code>secretName</code>, and <code>readOnly</code>, with optional <code>subPath</code> and <code>defaultMode</code>.</td>
+</tr>
+<tr>
+<td><code>extraVolumeMounts</code></td>
+<td><code>[]</code></td>
+<td>Additional volume mounts using <code>name</code>, <code>mountPath</code>, and <code>readOnly</code>. Volume sources are selected in order: <code>existingClaim</code>, <code>hostPath</code>, or <code>emptyDir</code>. Supports optional <code>subPath</code>.</td>
+</tr>
+<tr>
+<td><code>extraConfigmapMounts</code></td>
+<td><code>[]</code></td>
+<td>ConfigMap mounts using <code>name</code>, <code>mountPath</code>, <code>configMap</code>, and <code>readOnly</code>, with optional <code>subPath</code> and <code>defaultMode</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>For example, add a startup argument and an environment variable:</p>
+<pre><code class="language-yaml">extraArgs:
+  - --disable-telemetry
+extraVars:
+  - name: TZ
+    value: Asia/Shanghai
+</code></pre>
+<p>Use <code>|</code> block strings for <code>extraContainers</code> and <code>extraInitContainers</code>, not direct YAML arrays. Docker-in-Docker usually requires a privileged container and introduces additional security risks. If you use the example in values, also set the corresponding <code>DOCKER_HOST</code>.</p>
+<h2 id="validation-and-uninstallation">Validation and Uninstallation</h2>
+<pre><code class="language-bash">helm lint .
+helm template code-server . --namespace code-server
+helm test code-server --namespace code-server
+helm uninstall code-server --namespace code-server
+</code></pre>
+<p>When using an override file, also pass <code>-f custom-values.yaml</code> to <code>helm lint</code> and <code>helm template</code>. The <code>helm test</code> command requires an installed release.</p>
+<p>Uninstalling may delete the PVC created by the Chart. Whether the underlying data is retained depends on the PV reclaim policy. Existing PVCs and Secrets created by the installation hook are not automatically cleaned up as ordinary release resources. Back up your data before uninstalling and inspect any remaining resources as needed.</p></main>
+</body>
+</html>
