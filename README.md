@@ -62,8 +62,10 @@ resources:
 ```
 
 ```bash
-helm upgrade --install code-server . \
-  --namespace code-server \
+helm repo add code-server https://cn-helm.github.io/code-server
+helm repo update
+helm upgrade --install code code-server/code-server \
+  --namespace tools \
   --create-namespace \
   -f custom-values.yaml
 ```
